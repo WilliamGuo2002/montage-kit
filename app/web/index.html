@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>混剪工具</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/web/style.css">
+</head>
+<body>
+<section id="home" hidden>
+  <div id="drop">
+    <div class="bar"><button id="pick" class="primary">打开录屏…</button><span class="hint">可以多选，也可以直接拖进来</span></div>
+    <div id="recent" hidden>
+      <div class="cols"><span>项目</span><span>录屏</span><span>击杀</span></div>
+      <ul id="recentList"></ul>
+    </div>
+  </div>
+</section>
+
+<section id="wait" hidden>
+  <h1 id="waitTitle">正在准备录屏</h1>
+  <p id="waitText"></p>
+  <progress id="bar" max="1" value="0"></progress>
+</section>
+
+<section id="edit" hidden>
+  <header>
+    <button id="goHome" title="回到项目列表">‹ 项目</button>
+    <strong id="name"></strong>
+    <nav>
+      <button id="tabSong">鼓点</button><button id="tabMarks">打点</button><button id="tabCards">片段</button><button id="tabFilm">出片</button>
+    </nav>
+    <span id="saved" role="status"></span>
+  </header>
+
+  <div id="songPane" hidden>
+    <div id="songDrop">
+      <h1 id="songTitle">还没有选歌</h1>
+      <p id="songText"></p>
+      <button id="songPick" class="primary">选择歌曲…</button>
+      <p id="songHint" class="hint">也可以把歌拖进来</p>
+    </div>
+    <div id="songEdit" hidden>
+      <div class="bar"><strong id="songName"></strong><button id="songChange">换歌…</button></div>
+      <canvas id="songAll" aria-label="整首歌，点一下从那里开始听"></canvas>
+      <canvas id="songZoom" aria-label="放大的波形和拍子，点一下从那里开始听" title="点一下从那里开始听，滚轮放大"></canvas>
+      <div class="bar">
+        <button id="audition" class="primary" title="空格键">试听重拍</button>
+        <button id="late" title="从歌的后段开始听，检查 BPM 准不准">听后段</button>
+        <label class="check"><input type="checkbox" id="ticks" checked>节拍声</label>
+        <output id="songTime"></output>
+      </div>
+      <div id="tune">
+        <section>
+          <h2>重拍 <span class="hint">成片从这里开始卡点</span></h2>
+          <div class="prop"><span>位置</span><span class="line"><input id="dropAt" type="number" min="0" step="0.001"> 秒</span></div>
+          <div class="prop"><span>挪一拍</span><span class="line"><button id="beatBack" title="上方向键">早一拍</button><button id="beatFwd" title="下方向键">晚一拍</button></span></div>
+          <div class="prop"><span>毫秒</span><span class="line"><button data-ms="-10" title="Shift + 左方向键">−10</button><button data-ms="-1" title="左方向键">−1</button><button data-ms="1" title="右方向键">+1</button><button data-ms="10" title="Shift + 右方向键">+10</button></span></div>
+          <div class="line" id="others"></div>
+        </section>
+        <section>
+          <h2>速度</h2>
+          <div class="prop"><span>BPM</span><span class="line"><button data-bpm="-0.01" title="慢 0.01">−</button><input id="bpm" type="number" min="40" max="300" step="0.01" aria-label="BPM"><button data-bpm="0.01" title="快 0.01">+</button></span></div>
+          <div class="prop"><span></span><span class="line"><button id="half">减半</button><button id="double">加倍</button><button id="whole"></button></span></div>
+          <p class="hint">开头准、后段慢慢错开，就是 BPM 差了一点。</p>
+        </section>
+        <section id="closeBox">
+          <h2>重拍特写 <span class="hint">拖到鼓声刚响起的地方</span></h2>
+          <canvas id="close" aria-label="重拍前后各 0.1 秒，可以左右拖动红线"></canvas>
+        </section>
+      </div>
+      <div class="bar end"><button id="songReset">恢复自动结果</button><button id="songDone" class="primary">下一步：打点</button></div>
+    </div>
+  </div>
+
+  <div id="marksPane" hidden>
+    <div id="main" class="work">
+      <div id="stage" class="viewer">
+        <video id="v" preload="auto" playsinline></video>
+        <div id="flash"></div>
+        <div id="cover" hidden><p id="coverText"></p><progress id="coverBar" max="1" value="0"></progress><button id="coverRetry">重试</button></div>
+      </div>
+      <aside class="panel">
+        <h2>录屏 <span id="recCount">0</span><button id="recAdd" title="也可以把录屏拖进来">添加…</button></h2>
+        <ol id="recs"></ol>
+        <h2>击杀点 <span id="count">0</span></h2>
+        <p id="empty" class="hint">播放录屏，看到击杀按空格。</p>
+        <ol id="list"></ol>
+      </aside>
+    </div>
+    <div id="controls" class="bar">
+      <button id="play" title="P 键，或点一下画面">播放</button>
+      <button id="mark" class="primary" title="空格键">打点</button>
+      <output id="time"></output>
+      <span class="group" id="rates" role="group" aria-label="播放速度"><button data-r="0.25">0.25×</button><button data-r="0.5">0.5×</button><button data-r="1">1×</button><button data-r="2">2×</button></span>
+      <button id="undo" title="Ctrl+Z">撤销</button><button id="redo" title="Ctrl+Y">重做</button>
+      <label title="播放时按空格总会比看到击杀慢一点，这里自动往前补。暂停时打点不会补。填 0 就是不补">按键提前量 <input id="lead" type="number" min="0" max="1" step="0.05"> 秒</label>
+    </div>
+    <canvas id="zoom" aria-label="放大的波形，可以拖动击杀点" title="拖动击杀点，滚轮放大"></canvas>
+    <canvas id="all" aria-label="整段录屏"></canvas>
+    <div id="fine">
+      <div id="fineHead">
+        <span id="fineText"></span>
+        <span id="fineButtons" hidden>
+          <button id="prev" title="上方向键">上一个</button><button id="next" title="下方向键">下一个</button>
+          <button id="back" title="左方向键，按住 Shift 是 10 帧">−1 帧</button><button id="fwd" title="右方向键，按住 Shift 是 10 帧">+1 帧</button>
+          <button id="del" title="Delete 键">删除</button>
+        </span>
+      </div>
+      <div id="strip"></div>
+    </div>
+  </div>
+
+  <div id="cardsPane" hidden>
+    <div class="work">
+      <div id="clipStage" class="viewer"><video id="cardVideo" playsinline></video><p id="cardsEmpty" hidden></p></div>
+      <aside id="clipSide" class="panel">
+        <h2 id="clipTitle"></h2>
+        <p id="clipFrom" class="hint"></p>
+        <label class="check"><input type="checkbox" id="clipOn">放进成片</label>
+        <div class="prop"><span>长度</span><output id="clipLen"></output></div>
+        <div class="prop" data-trim="开头"><span title="第一次击杀前留多少">开头</span><span class="line"><button title="开头少一拍">−</button><output></output><button title="开头多一拍">+</button></span></div>
+        <div class="prop" data-trim="结尾"><span title="最后一次击杀后留多少">结尾</span><span class="line"><button title="结尾少一拍">−</button><output></output><button title="结尾多一拍">+</button></span></div>
+        <div class="prop"><label for="clipText">字幕</label><span class="line"><input id="clipText" maxlength="20" placeholder="不加"><button id="clipAuto" title="改回自动字幕">自动</button></span></div>
+        <label class="check" id="clipSlowRow"><input type="checkbox" id="clipSlow">最后一杀慢动作</label>
+        <div class="prop"><span>画面</span><span class="line"><button id="clipView" title="切掉黑边，选保留哪一块">裁切…</button></span></div>
+        <div class="prop"><span>顺序</span><span class="line"><button id="clipUp">前移</button><button id="clipDown">后移</button></span></div>
+      </aside>
+    </div>
+    <div id="cardsBar" class="bar"><button id="clipPlay" title="空格键。原速播放，没有配乐">播放</button><span id="cardsSum"></span><label title="前后两次击杀最多隔几拍。太长的空档会剪掉直接跳过去">击杀间隔 <select id="pace"><option value="">尽量原速</option><option value="4">最多 4 拍</option><option value="2">最多 2 拍</option><option value="1">一拍一个</option></select></label><button id="cardsReset">恢复自动排片</button><button id="cardsNext" class="primary">下一步：出片</button></div>
+    <ol id="cards" aria-label="片段，按住可以拖动换先后"></ol>
+  </div>
+
+  <dialog id="frameBox" aria-labelledby="frameTitle">
+    <h2 id="frameTitle">裁切画面 <span id="frameName" class="hint"></span></h2>
+    <div id="frameStage"><img id="frameImg" alt="录屏里的一帧" draggable="false">
+      <div id="frameCut"><div id="frameKeep" tabindex="0" role="group" aria-label="保留的部分，方向键可以移动"></div>
+        <button data-i="0" aria-label="上边，方向键可以移动"></button><button data-i="1" aria-label="下边，方向键可以移动"></button><button data-i="2" aria-label="左边，方向键可以移动"></button><button data-i="3" aria-label="右边，方向键可以移动"></button></div>
+    </div>
+    <p id="frameHint" class="hint"></p>
+    <div class="line"><button id="frameAuto">自动切黑边</button><button id="frameReset">恢复原样</button><button id="frameClose" class="primary">完成</button></div>
+  </dialog>
+
+  <div id="filmPane" hidden>
+    <div class="work">
+      <div id="filmStage" class="viewer"><video id="filmVideo" controls playsinline hidden></video><p id="filmEmpty">还没有预览</p></div>
+      <aside id="filmSide" class="panel">
+        <fieldset id="styles"><legend>风格</legend>
+          <label class="check"><input type="radio" name="style" value="干净">干净<span class="hint">几乎没有特效</span></label>
+          <label class="check"><input type="radio" name="style" value="标准">标准<span class="hint">击杀时轻轻放大、闪一下</span></label>
+          <label class="check" title="发布时请注明“含闪光画面”"><input type="radio" name="style" value="炸裂">炸裂<span class="hint">晃动和闪光都很强</span></label>
+        </fieldset>
+        <div class="prop"><label for="ratio">画面</label><select id="ratio"><option value="横版">横版 16:9</option><option value="竖屏留边">竖屏，上下留边</option><option value="竖版">竖屏，裁掉两边</option><option value="方形">方形</option></select></div>
+        <div class="prop"><label for="volume">游戏声音</label><select id="volume"><option value="0">关</option><option value="0.4">小</option><option value="0.8">大</option></select></div>
+        <div class="prop"><label for="title">开场标题</label><input id="title" maxlength="40" placeholder="不加"></div>
+        <p id="filmPlan" class="hint"></p>
+        <div class="line two"><button id="doPreview">出预览</button><button id="doFinal">出正式版</button></div>
+        <p id="filmHint" class="hint"></p>
+        <div id="filmBusy" hidden><p id="filmBusyText" role="status"></p><progress id="filmBar" max="1" value="0"></progress><button id="filmCancel">取消</button></div>
+        <ul id="filmWarn"></ul>
+        <div id="filmDone" hidden><p>已保存 <b id="filmName"></b></p><button id="filmReveal">打开所在文件夹</button></div>
+      </aside>
+    </div>
+  </div>
+</section>
+<div id="toast" role="alert"></div>
+<script src="/web/app.js"></script>
+<script src="/web/song.js"></script>
+<script src="/web/cards.js"></script>
+<script src="/web/film.js"></script>
+</body>
+</html>

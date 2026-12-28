@@ -1,0 +1,16 @@
+# 环境和打包结果
+.venv/
+.build/
+__pycache__/
+.pytest_cache/
+/混剪工具/
+/混剪工具_新版/
+*.log
+
+# 作品、录屏和素材只留在本机；只传示例和模板的配置
+/projects/*
+!/projects/模板_游戏操作/
+!/projects/示例_九宫格/
+!/projects/示例_大招混剪/
+/projects/*/*
+!/projects/*/config.yaml
